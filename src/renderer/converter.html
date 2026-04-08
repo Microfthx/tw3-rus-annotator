@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TW3-RUS 骨龄转化</title>
+    <link rel="stylesheet" href="./converter.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="app-kicker">TW3-RUS Batch Converter</p>
+          <h1>Excel 一键骨龄转化</h1>
+          <p class="app-subtitle">自动识别 gender 和评分列，回填 bone_age 与 bone_age_score。</p>
+        </div>
+        <div class="header-actions">
+          <button class="secondary" id="openAnnotatorBtn">图片分级标注</button>
+          <button class="secondary" id="downloadTemplateBtn">下载模板</button>
+          <button class="ghost" id="openDataDirBtn">打开数据目录</button>
+          <button class="secondary" id="saveTablesBtn">保存当前表格</button>
+        </div>
+      </header>
+
+      <main class="app-grid">
+        <section class="hero-panel">
+          <div class="hero-copy">
+            <span class="hero-badge" id="dataStatus">正在读取配置</span>
+            <h2>导入 Excel 并自动转化</h2>
+            <p>
+              支持 `csv / xlsx / xls`。评分列顺序不固定，只要列名能识别为 `0-12`、骨名或 `gender`，
+              就会自动计算并写回结果文件。
+            </p>
+          </div>
+          <div class="hero-actions">
+            <button class="primary hero-button" id="convertExcelBtn">导入 Excel 并一键转化</button>
+            <button class="secondary hero-button secondary-hero-button" id="openAnnotatorHeroBtn">批量导入图片并标注</button>
+            <button class="secondary hero-button secondary-hero-button" id="downloadTemplateHeroBtn">下载模板</button>
+            <p class="hero-tip">表格导入入口已移到顶部菜单“表格配置”。</p>
+          </div>
+        </section>
+
+        <section class="panel summary-panel">
+          <div class="panel-title">
+            <h2>当前配置</h2>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-card">
+              <span class="summary-label">女性 RUS</span>
+              <strong id="femaleRusStatus">-</strong>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">男性 RUS</span>
+              <strong id="maleRusStatus">-</strong>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">女性分数骨龄表</span>
+              <strong id="femaleScoreAgeStatus">-</strong>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">男性分数骨龄表</span>
+              <strong id="maleScoreAgeStatus">-</strong>
+            </div>
+          </div>
+          <div class="meta-list">
+            <div><span>数据目录</span><strong id="sourceLabel">-</strong></div>
+            <div><span>最近导入</span><strong id="lastImportLabel">-</strong></div>
+          </div>
+        </section>
+
+        <section class="panel conversion-panel">
+          <div class="panel-title">
+            <h2>最近一次转化</h2>
+          </div>
+          <div class="result-grid">
+            <div class="result-card">
+              <p>已转化行数</p>
+              <h3 id="convertedRowsLabel">-</h3>
+            </div>
+            <div class="result-card">
+              <p>跳过行数</p>
+              <h3 id="skippedRowsLabel">-</h3>
+            </div>
+            <div class="result-card">
+              <p>处理总行数</p>
+              <h3 id="totalRowsLabel">-</h3>
+            </div>
+          </div>
+          <div class="meta-list compact">
+            <div><span>输入文件</span><strong id="inputPathLabel">-</strong></div>
+            <div><span>输出文件</span><strong id="outputPathLabel">-</strong></div>
+          </div>
+        </section>
+
+        <section class="panel editor-panel">
+          <div class="panel-title">
+            <h2>表格编辑</h2>
+            <div class="segmented" id="editorSexTabs">
+              <button class="segmented-btn active" data-sex="female">女性</button>
+              <button class="segmented-btn" data-sex="male">男性</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="editor-section">
+              <div class="editor-header">
+                <h3>RUS 分级表</h3>
+              </div>
+              <div id="rusEditor"></div>
+            </div>
+            <div class="editor-section">
+              <div class="editor-header">
+                <h3>分数骨龄表</h3>
+              </div>
+              <div id="scoreAgeEditor"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="./converter.js"></script>
+  </body>
+</html>

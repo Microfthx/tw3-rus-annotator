@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TW3-RUS Translation</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="app-kicker">TW3-RUS Translation</p>
+          <h1>分级到骨龄的转化引擎</h1>
+          <p class="app-subtitle">支持 RUS 分级表导入、编辑与骨龄自动转化</p>
+        </div>
+        <div class="header-actions">
+          <button class="ghost" id="openDataDirBtn">打开默认数据目录</button>
+          <button class="primary" id="saveTablesBtn">保存当前表</button>
+        </div>
+      </header>
+
+      <main class="app-grid">
+        <section class="panel">
+          <div class="panel-title">
+            <h2>数据来源</h2>
+            <span id="dataStatus">未加载</span>
+          </div>
+          <div class="panel-body">
+            <div class="button-grid">
+              <button class="secondary" id="loadDefaultsBtn">载入默认 CSV</button>
+              <button class="secondary" data-kind="rus" data-sex="female">导入 女 RUS Excel</button>
+              <button class="secondary" data-kind="rus" data-sex="male">导入 男 RUS Excel</button>
+              <button class="secondary" data-kind="scoreAge" data-sex="female">导入 女 分数-骨龄 Excel</button>
+              <button class="secondary" data-kind="scoreAge" data-sex="male">导入 男 分数-骨龄 Excel</button>
+            </div>
+            <div class="meta">
+              <div>
+                <span class="meta-label">当前数据来源</span>
+                <span id="sourceLabel">-</span>
+              </div>
+              <div>
+                <span class="meta-label">最近导入</span>
+                <span id="lastImportLabel">-</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">
+            <h2>分级输入</h2>
+            <div class="segmented">
+              <button class="segmented-btn active" data-sex="female">女</button>
+              <button class="segmented-btn" data-sex="male">男</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="grading-table" id="gradingTable"></div>
+          </div>
+        </section>
+
+        <section class="panel results-panel">
+          <div class="panel-title">
+            <h2>计算结果</h2>
+            <span class="pill" id="totalScoreLabel">总分 -</span>
+          </div>
+          <div class="panel-body">
+            <div class="result-grid">
+              <div class="result-card">
+                <p>骨龄（年）</p>
+                <h3 id="ageYearsLabel">-</h3>
+              </div>
+              <div class="result-card">
+                <p>骨龄（个月）</p>
+                <h3 id="ageMonthsLabel">-</h3>
+              </div>
+              <div class="result-card">
+                <p>分级骨头数</p>
+                <h3 id="gradedCountLabel">-</h3>
+              </div>
+            </div>
+            <div class="score-breakdown">
+              <h4>分数明细</h4>
+              <div id="scoreBreakdown"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel editor-panel">
+          <div class="panel-title">
+            <h2>表格编辑</h2>
+            <div class="segmented" id="editorSexTabs">
+              <button class="segmented-btn active" data-sex="female">女</button>
+              <button class="segmented-btn" data-sex="male">男</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="editor-section">
+              <div class="editor-header">
+                <h3>RUS 分级表</h3>
+              </div>
+              <div id="rusEditor"></div>
+            </div>
+            <div class="editor-section">
+              <div class="editor-header">
+                <h3>分数-骨龄表</h3>
+              </div>
+              <div id="scoreAgeEditor"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <template id="gradingRowTemplate">
+      <div class="grading-row">
+        <span class="bone-name"></span>
+        <select class="grade-select"></select>
+        <span class="bone-score"></span>
+      </div>
+    </template>
+
+    <template id="scoreRowTemplate">
+      <div class="score-row">
+        <span class="bone-name"></span>
+        <span class="score-value"></span>
+      </div>
+    </template>
+
+    <script src="./renderer.js"></script>
+  </body>
+</html>

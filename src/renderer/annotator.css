@@ -1,0 +1,370 @@
+:root {
+  --bg: #0a0f16;
+  --panel: rgba(16, 24, 36, 0.92);
+  --panel-soft: rgba(24, 35, 52, 0.95);
+  --text: #f7f9fd;
+  --muted: #98abc4;
+  --accent: #6bc8ff;
+  --accent-strong: #1b83ff;
+  --border: rgba(255, 255, 255, 0.08);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow: 0 28px 48px rgba(0, 0, 0, 0.28);
+  --font: "Rubik", "Noto Sans SC", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--text);
+  background:
+    radial-gradient(circle at top left, rgba(107, 200, 255, 0.2), transparent 28%),
+    linear-gradient(145deg, #09111a 0%, #0f1724 55%, #09111a 100%);
+}
+
+button,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  border: none;
+  border-radius: 999px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.primary {
+  color: #07101c;
+  background: linear-gradient(120deg, var(--accent), var(--accent-strong));
+}
+
+.secondary,
+.ghost {
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.secondary {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ghost {
+  background: transparent;
+}
+
+.annotator-shell {
+  padding: 22px;
+}
+
+.annotator-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px 24px;
+  margin-bottom: 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: linear-gradient(120deg, rgba(21, 33, 50, 0.94), rgba(14, 23, 36, 0.96));
+  box-shadow: var(--shadow);
+}
+
+.annotator-kicker {
+  margin: 0;
+  color: var(--accent);
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.annotator-header h1 {
+  margin: 8px 0 4px;
+}
+
+.annotator-subtitle {
+  margin: 0;
+  color: var(--muted);
+}
+
+.annotator-actions {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.annotator-grid {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr) 420px;
+  gap: 18px;
+  min-height: calc(100vh - 170px);
+}
+
+.panel {
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  padding: 18px;
+}
+
+.panel-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.panel-title h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.project-meta,
+.grading-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.live-result {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.live-result-card {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-soft);
+}
+
+.live-result-card span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+
+.live-result-card strong {
+  font-size: 24px;
+  color: var(--accent);
+}
+
+.case-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.field-card {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-soft);
+}
+
+.field-card label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+
+.field-card input,
+.field-card select {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #0d1521;
+  color: var(--text);
+  padding: 8px 10px;
+}
+
+.project-meta {
+  margin-bottom: 14px;
+}
+
+.project-meta div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.project-meta span {
+  color: var(--muted);
+}
+
+.project-meta strong {
+  word-break: break-all;
+  text-align: right;
+}
+
+.image-list {
+  display: grid;
+  gap: 8px;
+  max-height: calc(100vh - 320px);
+  overflow-y: auto;
+}
+
+.image-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-soft);
+  color: var(--text);
+  text-align: left;
+}
+
+.image-item.active {
+  border-color: rgba(107, 200, 255, 0.45);
+  background: rgba(107, 200, 255, 0.12);
+}
+
+.image-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.image-item-count {
+  color: var(--muted);
+}
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+}
+
+.viewer-nav {
+  display: flex;
+  gap: 10px;
+}
+
+.image-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 540px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+  cursor: grab;
+}
+
+.image-stage.dragging {
+  cursor: grabbing;
+}
+
+.image-viewport {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.stage-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center center;
+}
+
+.grading {
+  display: flex;
+  flex-direction: column;
+}
+
+.grading-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grade-card {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-soft);
+}
+
+.grade-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.grade-select,
+textarea {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #0d1521;
+  color: var(--text);
+}
+
+.grade-select {
+  padding: 8px 10px;
+}
+
+.note-block {
+  margin-top: 14px;
+}
+
+.note-block label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+
+textarea {
+  resize: vertical;
+  padding: 10px 12px;
+}
+
+.empty-state {
+  padding: 18px;
+  color: var(--muted);
+}
+
+@media (max-width: 1280px) {
+  .annotator-grid {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+
+  .grading {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .annotator-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .grading {
+    grid-column: span 1;
+  }
+
+  .annotator-header {
+    flex-direction: column;
+  }
+}

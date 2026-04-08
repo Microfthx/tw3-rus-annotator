@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>图片分级标注</title>
+    <link rel="stylesheet" href="./annotator.css" />
+  </head>
+  <body>
+    <div class="annotator-shell">
+      <header class="annotator-header">
+        <div>
+          <p class="annotator-kicker">TW3-RUS Annotator</p>
+          <h1>图片分级标注</h1>
+          <p class="annotator-subtitle">批量导入图片后，逐张给 0-12 区域选择分级，自动保存到图片目录。</p>
+        </div>
+        <div class="annotator-actions">
+          <button class="secondary" id="openProjectBtn">选择图片目录</button>
+          <button class="secondary" id="openRecentProjectBtn">打开上次目录</button>
+          <button class="secondary" id="exportExcelBtn">导出 Excel</button>
+          <button class="primary" id="saveProjectBtn">保存标注</button>
+        </div>
+      </header>
+
+      <main class="annotator-grid">
+        <aside class="sidebar panel">
+          <div class="panel-title">
+            <h2>图片列表</h2>
+            <span id="projectStatus">未加载</span>
+          </div>
+          <div class="project-meta">
+            <div><span>目录</span><strong id="projectDirLabel">-</strong></div>
+            <div><span>图片数</span><strong id="imageCountLabel">-</strong></div>
+          </div>
+          <div class="image-list" id="imageList"></div>
+        </aside>
+
+        <section class="viewer panel">
+          <div class="panel-title">
+            <h2 id="currentImageLabel">当前图片</h2>
+            <div class="viewer-nav">
+              <button class="ghost" id="zoomOutBtn">缩小</button>
+              <button class="ghost" id="zoomInBtn">放大</button>
+              <button class="ghost" id="resetViewBtn">重置</button>
+              <button class="ghost" id="prevImageBtn">上一张</button>
+              <button class="ghost" id="nextImageBtn">下一张</button>
+            </div>
+          </div>
+          <div class="image-stage" id="imageStage">
+            <div class="empty-state">请选择图片目录开始标注。</div>
+          </div>
+        </section>
+
+        <section class="grading panel">
+          <div class="panel-title">
+            <h2>0-12 分级</h2>
+            <span id="saveStateLabel">未保存</span>
+          </div>
+          <div class="live-result">
+            <div class="live-result-card">
+              <span>总分</span>
+              <strong id="liveScoreLabel">-</strong>
+            </div>
+            <div class="live-result-card">
+              <span>骨龄（月）</span>
+              <strong id="liveBoneAgeLabel">-</strong>
+            </div>
+          </div>
+          <div class="case-fields">
+            <div class="field-card">
+              <label for="genderInput">性别</label>
+              <select id="genderInput">
+                <option value="">未填写</option>
+                <option value="F">女性</option>
+                <option value="M">男性</option>
+              </select>
+            </div>
+            <div class="field-card">
+              <label for="ageMonthInput">年龄（月）</label>
+              <input id="ageMonthInput" type="number" min="0" step="1" placeholder="例如 85" />
+            </div>
+          </div>
+          <div class="grading-grid" id="gradingGrid"></div>
+          <div class="note-block">
+            <label for="noteInput">备注</label>
+            <textarea id="noteInput" rows="4" placeholder="可选备注"></textarea>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <template id="imageItemTemplate">
+      <button class="image-item">
+        <span class="image-item-name"></span>
+        <span class="image-item-count"></span>
+      </button>
+    </template>
+
+    <template id="gradeCardTemplate">
+      <div class="grade-card">
+        <label class="grade-label"></label>
+        <select class="grade-select"></select>
+      </div>
+    </template>
+
+    <script src="./annotator.js"></script>
+  </body>
+</html>
