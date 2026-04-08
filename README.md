@@ -1,100 +1,156 @@
-# BoneAge Electron Annotator
+# TW3-RUS Annotator
 
-离线 Electron 标注工具，用于左手骨龄数据集的 **COCO Keypoints + ROI** 标注。
+An offline Electron desktop app for TW3-RUS workflow management on Windows.
 
-## 目标
+It combines two practical tools in one application:
 
-- 17 个固定点位（0-16）
-- 鼠标左键按顺序标注关键点
-- 右键删除已有点
-- 中键拖动画布，滚轮缩放
-- 自动保存为 COCO 风格 `annotations.json`
-- 从关键点导出固定尺寸 ROI patch
+- Excel batch conversion for TW3-RUS grading tables
+- Image-based grading annotation for regions `0-12`
 
-## 目录结构
+The app is designed for local use without any backend service.
+
+## Features
+
+- Import RUS tables and score-age tables for female and male cases
+- Batch import `csv`, `xlsx`, or `xls` and auto-fill `bone_age` and `bone_age_score`
+- Download a ready-to-use Excel template
+- Batch import image folders for grading annotation
+- Annotate image grades for regions `0-12`
+- Real-time score and bone-age preview in the annotation panel
+- Export image annotations to Excel in the same structure as the template
+- Mouse-wheel zoom, drag-to-pan, and previous/next image navigation
+- Windows `.exe` packaging support
+
+## Main Screens
+
+### Batch Converter
+
+The main window provides:
+
+- One-click Excel import and conversion
+- Template download
+- Table status overview
+- Table editor for RUS and score-age configuration
+- Entry point for image grading annotation
+
+### Image Annotator
+
+The image annotation window provides:
+
+- Batch load an image directory
+- Re-open the most recently used image directory
+- Grade selection for regions `0-12`
+- Per-image `gender` and `age_month`
+- Real-time `score` and `bone_age` preview
+- Export annotations as Excel
+
+## Excel Format
+
+The exported template and annotation export use this structure:
 
 ```text
-boneage-electron-annotator/
-├── package.json
-├── README.md
-└── src/
-    ├── main/
-    │   ├── main.js
-    │   ├── preload.js
-    │   └── utils.js
-    ├── renderer/
-    │   ├── index.html
-    │   ├── renderer.js
-    │   └── styles.css
-    └── shared/
-        └── constants.js
+id
+age_month
+gender
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+C0
+C1
+C2
+C3
+C4
+C5
+C6
+bone_age
+bone_age_score
 ```
 
-## 安装与运行
+Notes:
+
+- `age_month` is kept, `age` is not used
+- `bone_age` is currently written as bone age in months
+- `bone_age_score` is the total TW3-RUS score
+- Imported Excel files do not require a fixed column order as long as recognizable headers are present
+
+## Development
+
+### Requirements
+
+- Windows
+- Node.js 18+ recommended
+
+### Run in development mode
 
 ```bash
-cd /data/hxly/projects/boneage-electron-annotator
 npm install
-npm start
+npm run dev
 ```
 
-## 使用流程
+## Build Windows Release
 
-1. 点击 **New project**。
-2. 选择项目目录。
-3. 选择图像目录。
-4. 开始逐张标点。
-5. 点击 **Save** 保存为 `annotations.json`。
-6. 点击 **Export ROI** 生成 `roi_exports/`。
+This project is configured to produce a Windows installer:
 
-## 项目文件
+```bash
+npm install
+npm run dist
+```
 
-创建项目后会在项目目录生成：
+Build output is generated under:
 
-- `.annotator/project.json`：项目元数据
-- `annotations.json`：COCO 风格标注
-- `roi_exports/`：导出的 ROI patch 与 `roi_manifest.json`
+```text
+release/
+```
 
-## COCO 输出结构
+Typical outputs:
 
-导出的 `annotations.json` 包含：
+- `TW3-RUS Translation Setup <version>.exe`
+- `win-unpacked/`
 
-- `images[]`
-- `annotations[]`
-- `categories[]`
+## Project Structure
 
-其中每条 annotation 至少包含：
+```text
+src/
+  main/
+    main.js
+    preload.js
+    utils.js
+  renderer/
+    annotator.html
+    annotator.js
+    annotator.css
+    converter.html
+    converter.js
+    converter.css
+  shared/
+    constants.js
+```
 
-- `id`
-- `image_id`
-- `category_id`
-- `bbox`
-- `area`
-- `iscrowd`
-- `keypoints`
-- `num_keypoints`
-- `roi_size`
+## Data Storage
 
-## 安全基线
+The app stores local data such as:
 
-本项目默认：
+- imported TW3-RUS table state
+- recent image annotation directory
+- per-folder image annotation JSON
 
-- `contextIsolation: true`
-- `nodeIntegration: false`
-- `sandbox: true`
-- 所有文件读写都在 main process
-- renderer 仅通过 preload 暴露最小 API
-- 只加载本地资源，不访问远程 URL
-- CSP 禁止远程脚本与网络连接
+No remote service is required.
 
-## 后续建议
+## Packaging Notes
 
-下一步你可以继续加：
+- The current build uses the default Electron icon if no custom icon is provided
+- The app is intended for internal or research workflow use
 
-- 可编辑点位名称而不是 0-16
-- 骨骺模板/参考图
-- 快捷键（1 张图内快速切点）
-- 撤销/重做
-- 缺失点的更明确显示
-- ROI 自定义为每个点不同尺寸
-- 按参考数据集结构导入已有 JSON
+## License
+
+MIT
