@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TW3-RUS Tool</title>
+    <link rel="stylesheet" href="./converter.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="app-kicker" id="kickerLabel">TW3-RUS BONE AGE TOOL</p>
+          <h1 id="pageTitle">Excel, DICOM, and Table Editor</h1>
+          <p class="app-subtitle" id="pageSubtitle">Batch convert Excel files, convert DICOM to PNG, and edit TW3-RUS tables.</p>
+        </div>
+        <div class="header-actions">
+          <div class="segmented" id="langTabs">
+            <button class="segmented-btn active" data-lang="zh">中文</button>
+            <button class="segmented-btn" data-lang="en">EN</button>
+          </div>
+          <button class="secondary" id="openAnnotatorBtn">Image Annotator</button>
+          <button class="secondary" id="convertDicomBtn">DICOM to PNG</button>
+          <button class="secondary" id="downloadTemplateBtn">Download Template</button>
+          <button class="ghost" id="openDataDirBtn">Open Data Dir</button>
+          <button class="secondary" id="saveTablesBtn">Save Tables</button>
+        </div>
+      </header>
+
+      <main class="app-grid">
+        <section class="hero-panel">
+          <div class="hero-copy">
+            <span class="hero-badge" id="dataStatus">Loading configuration</span>
+            <h2 id="heroTitle">Import Excel and convert in one step</h2>
+            <p id="heroDescription">
+              Supports <code>csv</code>, <code>xlsx</code>, and <code>xls</code>. The app detects gender and score
+              columns, then fills <code>bone_age</code> and <code>bone_age_score</code>.
+            </p>
+          </div>
+          <div class="hero-actions">
+            <button class="primary hero-button" id="convertExcelBtn">Convert Excel</button>
+            <button class="secondary hero-button secondary-hero-button" id="convertDicomHeroBtn">Batch DICOM to PNG</button>
+            <button class="secondary hero-button secondary-hero-button" id="openAnnotatorHeroBtn">Batch Image Annotator</button>
+            <button class="secondary hero-button secondary-hero-button" id="downloadTemplateHeroBtn">Download Template</button>
+            <p class="hero-tip" id="heroTip">Table import still works from the top menu. This page focuses on conversion and editing.</p>
+          </div>
+        </section>
+
+        <section class="panel summary-panel">
+          <div class="panel-title">
+            <h2 id="summaryTitle">Current Tables</h2>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-card">
+              <span class="summary-label" id="femaleRusLabel">Female RUS</span>
+              <strong id="femaleRusStatus">-</strong>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label" id="maleRusLabel">Male RUS</span>
+              <strong id="maleRusStatus">-</strong>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label" id="femaleScoreAgeLabel">Female Score-Age</span>
+              <strong id="femaleScoreAgeStatus">-</strong>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label" id="maleScoreAgeLabel">Male Score-Age</span>
+              <strong id="maleScoreAgeStatus">-</strong>
+            </div>
+          </div>
+          <div class="meta-list">
+            <div><span id="dataDirLabel">Data dir</span><strong id="sourceLabel">-</strong></div>
+            <div><span id="lastImportText">Last import</span><strong id="lastImportLabel">-</strong></div>
+          </div>
+        </section>
+
+        <section class="panel conversion-panel">
+          <div class="panel-title">
+            <h2 id="lastExcelTitle">Last Excel Conversion</h2>
+          </div>
+          <div class="result-grid">
+            <div class="result-card">
+              <p id="convertedLabel">Converted</p>
+              <h3 id="convertedRowsLabel">-</h3>
+            </div>
+            <div class="result-card">
+              <p id="skippedLabel">Skipped</p>
+              <h3 id="skippedRowsLabel">-</h3>
+            </div>
+            <div class="result-card">
+              <p id="totalLabel">Total</p>
+              <h3 id="totalRowsLabel">-</h3>
+            </div>
+          </div>
+          <div class="meta-list compact">
+            <div><span id="inputLabel">Input</span><strong id="inputPathLabel">-</strong></div>
+            <div><span id="outputLabel">Output</span><strong id="outputPathLabel">-</strong></div>
+          </div>
+        </section>
+
+        <section class="panel editor-panel">
+          <div class="panel-title">
+            <h2 id="tableEditorTitle">Table Editor</h2>
+            <div class="segmented" id="editorSexTabs">
+              <button class="segmented-btn active" data-sex="female" id="femaleTab">Female</button>
+              <button class="segmented-btn" data-sex="male" id="maleTab">Male</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="editor-section">
+              <div class="editor-header">
+                <h3 id="rusTableTitle">RUS Table</h3>
+              </div>
+              <div id="rusEditor"></div>
+            </div>
+            <div class="editor-section">
+              <div class="editor-header">
+                <h3 id="scoreAgeTableTitle">Score-Age Table</h3>
+              </div>
+              <div id="scoreAgeEditor"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <div class="modal hidden" id="dicomProgressModal">
+        <div class="modal-overlay" data-close></div>
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 id="dicomProgressTitle">DICOM Progress</h2>
+            <button class="modal-close" id="dicomProgressModalCloseBtn" data-close>✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="result-grid">
+              <div class="result-card">
+                <p id="processedLabel">Processed</p>
+                <h3 id="modalDicomProcessedLabel">-</h3>
+              </div>
+              <div class="result-card">
+                <p id="succeededLabel">Succeeded</p>
+                <h3 id="modalDicomSuccessLabel">-</h3>
+              </div>
+              <div class="result-card">
+                <p id="failedLabel">Failed</p>
+                <h3 id="modalDicomFailedLabel">-</h3>
+              </div>
+            </div>
+            <div class="progress-block">
+              <div class="progress-copy">
+                <strong id="modalDicomProgressText">Waiting to start</strong>
+                <span id="modalDicomProgressPercent">0%</span>
+              </div>
+              <div class="progress-track" aria-hidden="true">
+                <div class="progress-fill" id="modalDicomProgressFill"></div>
+              </div>
+            </div>
+            <div class="meta-list compact">
+              <div><span>Current file</span><strong id="modalDicomCurrentFileLabel">-</strong></div>
+              <div><span>Output dir</span><strong id="modalDicomOutputDirLabel">-</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="./converter.js"></script>
+  </body>
+</html>

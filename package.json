@@ -13,6 +13,8 @@
     "dist": "electron-builder --win nsis"
   },
   "dependencies": {
+    "dcmjs-codecs": "^0.0.7",
+    "dicom-parser": "^1.8.21",
     "sharp": "^0.33.5",
     "xlsx": "^0.18.5"
   },

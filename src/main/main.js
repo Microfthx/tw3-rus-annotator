@@ -5,7 +5,12 @@ const fs = require('node:fs');
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const XLSX = require('xlsx');
 const sharp = require('sharp');
+const dicomParser = require('dicom-parser');
+const dcmjs = require('dcmjs');
+const dcmjsCodecs = require('dcmjs-codecs');
 const { isImageFile, naturalSort } = require('./utils');
+const { NativeCodecs, Transcoder, constants: codecConstants } = dcmjsCodecs;
+const { TransferSyntax } = codecConstants;
 
 const DEFAULT_RUS_DIR = '/data/hxly/datasets/BoneAge/SZCH/annotations/RUS';
 const PERSIST_FILE = 'tw3-rus-tables.json';
@@ -14,10 +19,15 @@ const TEMPLATE_FILE_NAME = 'bone_age_template.xlsx';
 const IMAGE_ANNOTATION_FILE = '.tw3-rus-image-annotations.json';
 const IMAGE_ANNOTATION_EXPORT_FILE = 'image_annotations.xlsx';
 const IMAGE_RECENT_FILE = 'tw3-rus-image-recent.json';
+const DICOM_OUTPUT_SUFFIX = '.png';
+const DICOM_ERROR_LOG_FILE = 'dicom_convert_errors.csv';
 
 let mainWindow = null;
 let tablesState = null;
 let annotatorWindow = null;
+let codecsInitPromise = null;
+
+dcmjs.log.setLevel('silent');
 
 function hasUsableTablesForSex(state, sex) {
   const rus = state?.rus?.[sex];
@@ -93,7 +103,7 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
 
-  mainWindow.loadFile(path.join(__dirname, '../renderer/converter.html'));
+  mainWindow.loadFile(path.join(__dirname, '../renderer/converter-safe.html'));
 }
 
 function createAnnotatorWindow() {
@@ -141,6 +151,13 @@ function notifyConversionCompleted(payload) {
     return;
   }
   mainWindow.webContents.send('rus:conversion-complete', payload);
+}
+
+function notifyDicomProgress(payload) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return;
+  }
+  mainWindow.webContents.send('rus:dicom-progress', payload);
 }
 
 function getGradeOptions() {
@@ -237,6 +254,12 @@ function buildAppMenu() {
           label: '批量导入图片并标注',
           click: async () => {
             createAnnotatorWindow();
+          },
+        },
+        {
+          label: 'DICOM 转 PNG',
+          click: async () => {
+            await convertDicomFromDialog();
           },
         },
         { type: 'separator' },
@@ -610,10 +633,40 @@ async function chooseExcelFile() {
   return result.filePaths[0];
 }
 
+async function chooseDicomFiles() {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: '选择 DICOM 文件',
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: 'DICOM', extensions: ['dcm', 'dicom'] },
+      { name: 'All Files', extensions: ['*'] },
+    ],
+  });
+  if (result.canceled || result.filePaths.length === 0) {
+    return null;
+  }
+  return result.filePaths;
+}
+
+async function chooseDicomDirectory() {
+  return chooseOutputDirectory('选择 DICOM 根目录', mainWindow);
+}
+
 async function chooseImageDirectory(targetWindow = annotatorWindow ?? mainWindow) {
   const result = await dialog.showOpenDialog(targetWindow, {
     title: '选择图片目录',
     properties: ['openDirectory'],
+  });
+  if (result.canceled || result.filePaths.length === 0) {
+    return null;
+  }
+  return result.filePaths[0];
+}
+
+async function chooseOutputDirectory(title = '选择输出目录', targetWindow = mainWindow) {
+  const result = await dialog.showOpenDialog(targetWindow, {
+    title,
+    properties: ['openDirectory', 'createDirectory'],
   });
   if (result.canceled || result.filePaths.length === 0) {
     return null;
@@ -718,6 +771,62 @@ async function showAnnotationExportSuccessMessage(filePath) {
     detail: filePath,
     buttons: ['确定'],
   });
+}
+
+async function showDicomConvertSuccessMessage(summary) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return;
+  }
+  await dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'DICOM 转换完成',
+    message: `已完成 ${summary.convertedFiles} 个文件转换`,
+    detail: `来源：${summary.inputRootDir ?? '手动选择文件'}\n输出目录：${summary.outputDir}\n失败数量：${summary.failedFiles}${
+      summary.errorLogPath ? `\n失败日志：${summary.errorLogPath}` : ''
+    }`,
+    buttons: ['确定'],
+  });
+}
+
+function escapeCsvCell(value) {
+  const text = String(value ?? '');
+  if (!/[",\r\n]/.test(text)) {
+    return text;
+  }
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function writeDicomErrorLog(outputDir, failures) {
+  if (!failures || failures.length === 0) {
+    return null;
+  }
+  const logPath = path.join(outputDir, DICOM_ERROR_LOG_FILE);
+  const lines = [
+    [
+      'file',
+      'error',
+      'transfer_syntax_uid',
+      'photometric_interpretation',
+      'bits_allocated',
+      'samples_per_pixel',
+      'pixel_representation',
+      'rows',
+      'columns',
+    ],
+    ...failures.map((item) => [
+      item.file,
+      item.error,
+      item.transferSyntaxUID ?? '',
+      item.photometricInterpretation ?? '',
+      item.bitsAllocated ?? '',
+      item.samplesPerPixel ?? '',
+      item.pixelRepresentation ?? '',
+      item.rows ?? '',
+      item.columns ?? '',
+    ]),
+  ].map((row) => row.map(escapeCsvCell).join(','));
+  fs.writeFileSync(logPath, `\uFEFF${lines.join('\n')}\n`, 'utf8');
+  return logPath;
 }
 
 async function importTableFromDialog(kind, sex) {
@@ -875,6 +984,433 @@ async function exportImageAnnotationExcel(project) {
   return {
     canceled: false,
     filePath: outputPath,
+  };
+}
+
+function getDicomString(dataSet, tag) {
+  try {
+    return dataSet.string(tag) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function getDicomNumber(dataSet, tag, fallback = 0) {
+  const element = dataSet?.elements?.[tag];
+  if (!element) {
+    return fallback;
+  }
+
+  let value;
+  switch (element.vr) {
+    case 'US':
+      value = dataSet.uint16(tag);
+      break;
+    case 'SS':
+      value = dataSet.int16(tag);
+      break;
+    case 'UL':
+      value = dataSet.uint32(tag);
+      break;
+    case 'SL':
+      value = dataSet.int32(tag);
+      break;
+    case 'FL':
+      value = dataSet.float(tag);
+      break;
+    case 'FD':
+      value = dataSet.double(tag);
+      break;
+    case 'DS':
+      value = dataSet.floatString(tag);
+      break;
+    case 'IS':
+      value = dataSet.intString(tag);
+      break;
+    default:
+      value = Number(getDicomString(dataSet, tag));
+      break;
+  }
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function getDicomDebugInfo(dataSet) {
+  if (!dataSet) {
+    return {
+      transferSyntaxUID: '',
+      photometricInterpretation: '',
+      bitsAllocated: '',
+      samplesPerPixel: '',
+      pixelRepresentation: '',
+      rows: '',
+      columns: '',
+    };
+  }
+
+  return {
+    transferSyntaxUID: getDicomString(dataSet, 'x00020010'),
+    photometricInterpretation: getDicomString(dataSet, 'x00280004'),
+    bitsAllocated: getDicomNumber(dataSet, 'x00280100', ''),
+    samplesPerPixel: getDicomNumber(dataSet, 'x00280002', ''),
+    pixelRepresentation: getDicomNumber(dataSet, 'x00280103', ''),
+    rows: getDicomNumber(dataSet, 'x00280010', ''),
+    columns: getDicomNumber(dataSet, 'x00280011', ''),
+  };
+}
+
+function tryReadDicomDebugInfo(inputPath) {
+  try {
+    const buffer = fs.readFileSync(inputPath);
+    const byteArray = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const dataSet = dicomParser.parseDicom(byteArray);
+    return getDicomDebugInfo(dataSet);
+  } catch {
+    return getDicomDebugInfo(null);
+  }
+}
+
+function collectDicomFilesRecursive(rootDir) {
+  const results = [];
+
+  function walk(currentDir) {
+    const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    entries.forEach((entry) => {
+      const fullPath = path.join(currentDir, entry.name);
+      if (entry.isDirectory()) {
+        walk(fullPath);
+        return;
+      }
+      if (entry.isFile() && /\.(dcm|dicom)$/i.test(entry.name)) {
+        results.push(fullPath);
+      }
+    });
+  }
+
+  walk(rootDir);
+  return results.sort(naturalSort);
+}
+
+function isSupportedTransferSyntax(transferSyntax) {
+  return [
+    '1.2.840.10008.1.2',
+    '1.2.840.10008.1.2.1',
+    '1.2.840.10008.1.2.2',
+  ].includes(transferSyntax);
+}
+
+function getTransferSyntaxInfo(transferSyntax) {
+  if (!transferSyntax || transferSyntax === '1.2.840.10008.1.2') {
+    return {
+      transferSyntax: '1.2.840.10008.1.2',
+      littleEndian: true,
+    };
+  }
+  if (transferSyntax === '1.2.840.10008.1.2.1') {
+    return {
+      transferSyntax,
+      littleEndian: true,
+    };
+  }
+  if (transferSyntax === '1.2.840.10008.1.2.2') {
+    return {
+      transferSyntax,
+      littleEndian: false,
+    };
+  }
+  return null;
+}
+
+async function ensureDicomCodecsInitialized() {
+  if (NativeCodecs.isInitialized()) {
+    return;
+  }
+  if (!codecsInitPromise) {
+    const wasmPath = path.join(
+      path.dirname(require.resolve('dcmjs-codecs/package.json')),
+      'build',
+      'dcmjs-native-codecs.wasm',
+    );
+    codecsInitPromise = NativeCodecs.initializeAsync({
+      webAssemblyModulePathOrUrl: wasmPath,
+      logCodecsInfo: false,
+      logCodecsTrace: false,
+    }).catch((error) => {
+      codecsInitPromise = null;
+      throw error;
+    });
+  }
+  await codecsInitPromise;
+}
+
+function bufferToArrayBuffer(buffer) {
+  return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+}
+
+function waitForUiBreath() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function getNormalizedDicomDataSet(buffer) {
+  const byteArray = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  let dataSet = dicomParser.parseDicom(byteArray);
+  const transferSyntax = getDicomString(dataSet, 'x00020010');
+
+  if (!isSupportedTransferSyntax(transferSyntax)) {
+    await ensureDicomCodecsInitialized();
+    const transcoder = new Transcoder(bufferToArrayBuffer(buffer));
+    transcoder.transcode(TransferSyntax.ExplicitVRLittleEndian);
+    const transcodedBuffer = Buffer.from(transcoder.getDicomPart10());
+    const transcodedByteArray = new Uint8Array(
+      transcodedBuffer.buffer,
+      transcodedBuffer.byteOffset,
+      transcodedBuffer.byteLength,
+    );
+    dataSet = dicomParser.parseDicom(transcodedByteArray);
+  }
+
+  return dataSet;
+}
+
+function readDicomPixels(dataSet, rows, columns, bitsAllocated, pixelRepresentation, samplesPerPixel, littleEndian) {
+  const pixelElement = dataSet.elements.x7fe00010;
+  if (!pixelElement) {
+    throw new Error('Missing Pixel Data.');
+  }
+  if (pixelElement.encapsulatedPixelData) {
+    throw new Error('Compressed DICOM is not supported yet.');
+  }
+  if (samplesPerPixel !== 1) {
+    throw new Error('Only single-channel grayscale DICOM is supported.');
+  }
+
+  const byteArray = dataSet.byteArray;
+  const byteOffset = byteArray.byteOffset + pixelElement.dataOffset;
+  const frameLength = rows * columns;
+
+  if (bitsAllocated === 8) {
+    const values = new Array(frameLength);
+    for (let i = 0; i < frameLength; i += 1) {
+      let value = byteArray[pixelElement.dataOffset + i];
+      if (pixelRepresentation === 1 && value > 127) {
+        value -= 256;
+      }
+      values[i] = value;
+    }
+    return values;
+  }
+
+  if (bitsAllocated === 16) {
+    const view = new DataView(byteArray.buffer, byteOffset, frameLength * 2);
+    const values = new Array(frameLength);
+    for (let i = 0; i < frameLength; i += 1) {
+      values[i] = pixelRepresentation === 1 ? view.getInt16(i * 2, littleEndian) : view.getUint16(i * 2, littleEndian);
+    }
+    return values;
+  }
+
+  throw new Error(`Unsupported Bits Allocated: ${bitsAllocated}`);
+}
+
+function normalizeDicomToPngBuffer(dataSet) {
+  const transferSyntax = getDicomString(dataSet, 'x00020010');
+  const syntaxInfo = getTransferSyntaxInfo(transferSyntax);
+  if (!syntaxInfo || !isSupportedTransferSyntax(syntaxInfo.transferSyntax)) {
+    throw new Error(`Unsupported Transfer Syntax: ${transferSyntax || 'unknown'}`);
+  }
+
+  const rows = getDicomNumber(dataSet, 'x00280010');
+  const columns = getDicomNumber(dataSet, 'x00280011');
+  const bitsAllocated = getDicomNumber(dataSet, 'x00280100');
+  const samplesPerPixel = getDicomNumber(dataSet, 'x00280002', 1);
+  const pixelRepresentation = getDicomNumber(dataSet, 'x00280103', 0);
+  const intercept = getDicomNumber(dataSet, 'x00281052', 0);
+  const slope = getDicomNumber(dataSet, 'x00281053', 1);
+  const windowCenter = getDicomNumber(dataSet, 'x00281050', NaN);
+  const windowWidth = getDicomNumber(dataSet, 'x00281051', NaN);
+  const photometric = getDicomString(dataSet, 'x00280004').toUpperCase();
+
+  if (!rows || !columns) {
+    throw new Error('Invalid image size.');
+  }
+
+  const rawPixels = readDicomPixels(
+    dataSet,
+    rows,
+    columns,
+    bitsAllocated,
+    pixelRepresentation,
+    samplesPerPixel,
+    syntaxInfo.littleEndian,
+  );
+
+  let minValue = Number.POSITIVE_INFINITY;
+  let maxValue = Number.NEGATIVE_INFINITY;
+  const pixels = new Array(rawPixels.length);
+  for (let i = 0; i < rawPixels.length; i += 1) {
+    const scaledValue = rawPixels[i] * slope + intercept;
+    pixels[i] = scaledValue;
+    if (scaledValue < minValue) {
+      minValue = scaledValue;
+    }
+    if (scaledValue > maxValue) {
+      maxValue = scaledValue;
+    }
+  }
+
+  if (Number.isFinite(windowCenter) && Number.isFinite(windowWidth) && windowWidth > 0) {
+    minValue = windowCenter - windowWidth / 2;
+    maxValue = windowCenter + windowWidth / 2;
+  }
+  const range = maxValue - minValue || 1;
+
+  const normalized = Buffer.alloc(rows * columns);
+  for (let i = 0; i < pixels.length; i += 1) {
+    let value = Math.round(((pixels[i] - minValue) / range) * 255);
+    value = Math.max(0, Math.min(255, value));
+    if (photometric === 'MONOCHROME1') {
+      value = 255 - value;
+    }
+    normalized[i] = value;
+  }
+
+  return {
+    rows,
+    columns,
+    pixels: normalized,
+  };
+}
+
+async function convertSingleDicomToPng(inputPath, outputDir) {
+  const buffer = fs.readFileSync(inputPath);
+  const dataSet = await getNormalizedDicomDataSet(buffer);
+  const normalized = normalizeDicomToPngBuffer(dataSet);
+  const outputPath = path.join(outputDir, `${path.parse(inputPath).name}${DICOM_OUTPUT_SUFFIX}`);
+  await sharp(normalized.pixels, {
+    raw: {
+      width: normalized.columns,
+      height: normalized.rows,
+      channels: 1,
+    },
+  })
+    .png()
+    .toFile(outputPath);
+  return outputPath;
+}
+
+async function convertSingleDicomToPngWithRoot(inputPath, inputRootDir, outputDir) {
+  const relativeDir = path.dirname(path.relative(inputRootDir, inputPath));
+  const targetDir = relativeDir === '.' ? outputDir : path.join(outputDir, relativeDir);
+  fs.mkdirSync(targetDir, { recursive: true });
+  return convertSingleDicomToPng(inputPath, targetDir);
+}
+
+async function convertDicomFromDialog() {
+  const sourceMode = await dialog.showMessageBox(mainWindow, {
+    type: 'question',
+    title: '选择 DICOM 来源',
+    message: '请选择转换来源',
+    detail: '可以选择单个/多个文件，或选择一个根目录并递归扫描其子目录中的所有 DICOM 文件。',
+    buttons: ['选择目录', '选择文件', '取消'],
+    cancelId: 2,
+    defaultId: 0,
+  });
+
+  if (sourceMode.response === 2) {
+    return { canceled: true };
+  }
+
+  const inputRootDir = sourceMode.response === 0 ? await chooseDicomDirectory() : null;
+  const inputPaths = inputRootDir ? collectDicomFilesRecursive(inputRootDir) : await chooseDicomFiles();
+  if (!inputPaths) {
+    return { canceled: true };
+  }
+  if (inputPaths.length === 0) {
+    throw new Error('所选目录中没有找到 DICOM 文件。');
+  }
+  const outputDir = await chooseOutputDirectory('选择 PNG 输出目录');
+  if (!outputDir) {
+    return { canceled: true };
+  }
+
+  let convertedFiles = 0;
+  let failedFiles = 0;
+  const outputs = [];
+  const failures = [];
+  const totalFiles = inputPaths.length;
+
+  notifyDicomProgress({
+    phase: 'running',
+    totalFiles,
+    processedFiles: 0,
+    convertedFiles,
+    failedFiles,
+    currentFile: '',
+    outputDir,
+    percent: 0,
+  });
+
+  for (let index = 0; index < inputPaths.length; index += 1) {
+    const inputPath = inputPaths[index];
+    try {
+      const outputPath = inputRootDir
+        ? await convertSingleDicomToPngWithRoot(inputPath, inputRootDir, outputDir)
+        : await convertSingleDicomToPng(inputPath, outputDir);
+      outputs.push(outputPath);
+      convertedFiles += 1;
+    } catch (error) {
+      const debugInfo = tryReadDicomDebugInfo(inputPath);
+      failedFiles += 1;
+      failures.push({
+        file: inputPath,
+        error: error.message,
+        ...debugInfo,
+      });
+    }
+
+    const processedFiles = index + 1;
+    notifyDicomProgress({
+      phase: 'running',
+      totalFiles,
+      processedFiles,
+      convertedFiles,
+      failedFiles,
+      currentFile: inputPath,
+      outputDir,
+      percent: Math.round((processedFiles / totalFiles) * 100),
+    });
+
+    if (processedFiles < totalFiles) {
+      await waitForUiBreath();
+    }
+  }
+
+  const errorLogPath = writeDicomErrorLog(outputDir, failures);
+
+  const summary = {
+    inputRootDir,
+    inputPaths,
+    outputDir,
+    convertedFiles,
+    failedFiles,
+    outputs,
+    failures,
+    errorLogPath,
+  };
+  notifyDicomProgress({
+    phase: 'completed',
+    totalFiles,
+    processedFiles: totalFiles,
+    convertedFiles,
+    failedFiles,
+    currentFile: '',
+    outputDir,
+    errorLogPath,
+    percent: 100,
+  });
+  await showDicomConvertSuccessMessage(summary);
+  return {
+    canceled: false,
+    summary,
   };
 }
 
@@ -1054,6 +1590,7 @@ ipcMain.handle('rus:import-excel', async (_event, payload) => {
 });
 
 ipcMain.handle('rus:convert-excel', async () => convertDatasetFromDialog());
+ipcMain.handle('rus:convert-dicom', async () => convertDicomFromDialog());
 ipcMain.handle('rus:download-template', async () => exportTemplateFromDialog());
 ipcMain.handle('rus:open-annotator-window', async () => {
   createAnnotatorWindow();

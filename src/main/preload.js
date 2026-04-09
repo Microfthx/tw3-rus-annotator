@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('tw3rusAPI', {
   loadDefaults: () => ipcRenderer.invoke('rus:load-defaults'),
   importExcel: (payload) => ipcRenderer.invoke('rus:import-excel', payload),
   convertExcel: () => ipcRenderer.invoke('rus:convert-excel'),
+  convertDicom: () => ipcRenderer.invoke('rus:convert-dicom'),
   downloadTemplate: () => ipcRenderer.invoke('rus:download-template'),
   openAnnotatorWindow: () => ipcRenderer.invoke('rus:open-annotator-window'),
   chooseImageProject: () => ipcRenderer.invoke('rus:choose-image-project'),
@@ -23,5 +24,9 @@ contextBridge.exposeInMainWorld('tw3rusAPI', {
   onConversionCompleted: (handler) => {
     ipcRenderer.removeAllListeners('rus:conversion-complete');
     ipcRenderer.on('rus:conversion-complete', (_event, summary) => handler(summary));
+  },
+  onDicomProgress: (handler) => {
+    ipcRenderer.removeAllListeners('rus:dicom-progress');
+    ipcRenderer.on('rus:dicom-progress', (_event, payload) => handler(payload));
   },
 });

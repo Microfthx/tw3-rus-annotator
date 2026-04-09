@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TW3-RUS 骨龄工具</title>
+    <link rel="stylesheet" href="./converter.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="app-kicker">TW3-RUS BONE AGE TOOL</p>
+          <h1>Excel 转化与 DICOM 处理</h1>
+          <p class="app-subtitle">支持 Excel 转化、DICOM 转 PNG、模板下载和图片分级标注。</p>
+        </div>
+        <div class="header-actions">
+          <button class="secondary" id="openAnnotatorBtn">图片分级标注</button>
+          <button class="secondary" id="convertDicomBtn">DICOM 转 PNG</button>
+          <button class="secondary" id="downloadTemplateBtn">下载模板</button>
+          <button class="ghost" id="openDataDirBtn">打开数据目录</button>
+          <button class="secondary" id="saveTablesBtn">保存当前表格</button>
+        </div>
+      </header>
+
+      <main class="app-grid">
+        <section class="hero-panel">
+          <div class="hero-copy">
+            <span class="hero-badge" id="dataStatus">正在读取配置</span>
+            <h2>导入 Excel 并一键转化</h2>
+            <p>
+              支持 <code>csv</code>、<code>xlsx</code>、<code>xls</code>。程序会自动识别
+              <code>gender</code> 和评分列，并回填 <code>bone_age</code> 与
+              <code>bone_age_score</code>。
+            </p>
+          </div>
+          <div class="hero-actions">
+            <button class="primary hero-button" id="convertExcelBtn">导入 Excel 并一键转化</button>
+            <button class="secondary hero-button secondary-hero-button" id="convertDicomHeroBtn">批量 DICOM 转 PNG</button>
+            <button class="secondary hero-button secondary-hero-button" id="openAnnotatorHeroBtn">批量导入图片并标注</button>
+            <button class="secondary hero-button secondary-hero-button" id="downloadTemplateHeroBtn">下载模板</button>
+            <p class="hero-tip">表格导入仍可通过顶部菜单进行，主界面保留转化、模板和标注入口。</p>
+          </div>
+        </section>
+
+        <section class="panel summary-panel">
+          <div class="panel-title">
+            <h2>当前配置</h2>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-card">
+              <span class="summary-label">女性 RUS</span>
+              <strong id="femaleRusStatus">-</strong>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">男性 RUS</span>
+              <strong id="maleRusStatus">-</strong>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">女性分数骨龄表</span>
+              <strong id="femaleScoreAgeStatus">-</strong>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">男性分数骨龄表</span>
+              <strong id="maleScoreAgeStatus">-</strong>
+            </div>
+          </div>
+          <div class="meta-list">
+            <div><span>数据目录</span><strong id="sourceLabel">-</strong></div>
+            <div><span>最近导入</span><strong id="lastImportLabel">-</strong></div>
+          </div>
+        </section>
+
+        <section class="panel conversion-panel">
+          <div class="panel-title">
+            <h2>最近一次 Excel 转化</h2>
+          </div>
+          <div class="result-grid">
+            <div class="result-card">
+              <p>已转化行数</p>
+              <h3 id="convertedRowsLabel">-</h3>
+            </div>
+            <div class="result-card">
+              <p>跳过行数</p>
+              <h3 id="skippedRowsLabel">-</h3>
+            </div>
+            <div class="result-card">
+              <p>处理总行数</p>
+              <h3 id="totalRowsLabel">-</h3>
+            </div>
+          </div>
+          <div class="meta-list compact">
+            <div><span>输入文件</span><strong id="inputPathLabel">-</strong></div>
+            <div><span>输出文件</span><strong id="outputPathLabel">-</strong></div>
+          </div>
+        </section>
+
+        <section class="panel conversion-panel">
+          <div class="panel-title">
+            <h2>DICOM 转换进度</h2>
+          </div>
+          <div class="result-grid">
+            <div class="result-card">
+              <p>已处理</p>
+              <h3 id="dicomProcessedLabel">-</h3>
+            </div>
+            <div class="result-card">
+              <p>成功</p>
+              <h3 id="dicomSuccessLabel">-</h3>
+            </div>
+            <div class="result-card">
+              <p>失败</p>
+              <h3 id="dicomFailedLabel">-</h3>
+            </div>
+          </div>
+          <div class="progress-block">
+            <div class="progress-copy">
+              <strong id="dicomProgressText">等待开始</strong>
+              <span id="dicomProgressPercent">0%</span>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+              <div class="progress-fill" id="dicomProgressFill"></div>
+            </div>
+          </div>
+          <div class="meta-list compact">
+            <div><span>当前文件</span><strong id="dicomCurrentFileLabel">-</strong></div>
+            <div><span>输出目录</span><strong id="dicomOutputDirLabel">-</strong></div>
+          </div>
+        </section>
+
+        <section class="panel editor-panel">
+          <div class="panel-title">
+            <h2>表格编辑</h2>
+            <div class="segmented" id="editorSexTabs">
+              <button class="segmented-btn active" data-sex="female">女性</button>
+              <button class="segmented-btn" data-sex="male">男性</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="editor-section">
+              <div class="editor-header">
+                <h3>RUS 分级表</h3>
+              </div>
+              <div id="rusEditor"></div>
+            </div>
+            <div class="editor-section">
+              <div class="editor-header">
+                <h3>分数骨龄表</h3>
+              </div>
+              <div id="scoreAgeEditor"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="./converter-clean.js"></script>
+  </body>
+</html>
